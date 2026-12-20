@@ -3,14 +3,12 @@
 import contextlib
 import csv
 import io
-import sys
 import tempfile
 import unittest
 import wave
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from prepare_data import DataError, prepare  # noqa: E402
+from sv.data.manifests import DataError, prepare
 
 SPLITS = {"train": ("dev", 2, 2), "test": ("test", 1, 1)}
 
@@ -24,7 +22,7 @@ def write_wav(path: Path, rate=16_000, channels=1, seconds=0.5):
         w.writeframes(b"\0\0" * channels * int(rate * seconds))
 
 
-class PrepareDataTest(unittest.TestCase):
+class ManifestsTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

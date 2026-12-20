@@ -6,11 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "speaker-verification"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["numpy"]
+dependencies = ["numpy", "python-dotenv"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.pyright]
-# Tests add scripts/ to sys.path at runtime.
-extraPaths = ["scripts"]
