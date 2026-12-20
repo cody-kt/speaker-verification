@@ -1,6 +1,6 @@
 """Check VoxCeleb1 and write train/test manifests (path, speaker_id, duration).
 
-Expected layout under the data root (--root or $VOXCELEB_ROOT):
+Expected layout under --root (or VOXCELEB_ROOT, from the environment or .env):
     vox1_dev/wav/<speaker>/<video>/<utterance>.wav
     vox1_test/wav/<speaker>/<video>/<utterance>.wav
     vox1_dev/txt/...    optional metadata, one .txt per .wav
@@ -17,6 +17,9 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_RATE = 16_000
 # split name -> (VoxCeleb name, speakers, utterances)
 SPLITS = {"train": ("dev", 1211, 148_642), "test": ("test", 40, 4_874)}
@@ -47,8 +50,7 @@ def read_duration(path: Path) -> float:
                         "expected 16000 Hz, mono, 16-bit")
     if frames == 0:
         raise DataError(f"{path}: empty")
-    # The header states the intended length, so a truncated file still looks fine
-    # unless we compare that against the bytes actually on disk.
+    # A truncated file keeps its original header, so check the size on disk.
     if path.stat().st_size < frames * width:
         raise DataError(f"{path}: truncated")
     return frames / rate
@@ -87,7 +89,7 @@ def build_rows(root: Path, name: str, speakers: int, utterances: int,
             return None, str(e)
 
     ordered = sorted(keys)
-    # Threads, not processes: the time goes to disk reads, not Python computation.
+    # Threads suffice: the work is I/O-bound.
     with ThreadPoolExecutor(workers) as pool:
         results = list(pool.map(check, ordered))
     errors = [err for _, err in results if err]
@@ -119,7 +121,7 @@ def prepare(root: Path, out: Path, workers: int = 8, splits: dict = SPLITS) -> N
         try:
             rows[split] = build_rows(root, name, speakers, utterances, workers)
         except DataError as e:
-            problems.append(str(e))  # keep going, so one run reports both splits
+            problems.append(str(e))  # report both splits in one run
     if problems:
         raise DataError("\n".join(problems))
     check_no_overlap(rows["train"], rows["test"])
@@ -130,15 +132,15 @@ def prepare(root: Path, out: Path, workers: int = 8, splits: dict = SPLITS) -> N
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    load_dotenv(PROJECT_ROOT / ".env")  # existing env vars win
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--root", default=os.environ.get("VOXCELEB_ROOT"),
-                        help="VoxCeleb1 folder (default: $VOXCELEB_ROOT)")
-    parser.add_argument("--out", type=Path,
-                        default=Path(__file__).resolve().parents[1] / "data")
+                        help="VoxCeleb1 folder (default: VOXCELEB_ROOT)")
+    parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "data")
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args()
     if not args.root:
-        parser.error("set VOXCELEB_ROOT or pass --root")
+        parser.error("set VOXCELEB_ROOT in .env (see .env.example) or pass --root")
     try:
         prepare(Path(args.root), args.out, args.workers)
     except DataError as e:
