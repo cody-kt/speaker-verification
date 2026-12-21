@@ -226,7 +226,8 @@ __marimo__/
 CLAUDE.md
 
 # Project documents
-/docs/
+/docs/*
+!/docs/evaluation.md
 
 # Directory shortcuts
 *.lnk
