@@ -4,6 +4,7 @@ import numpy as np
 
 def get_error_rates(scores, labels) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return (false positive rate, false negative rate, thresholds)"""
+    
     scores, labels = np.asarray(scores), np.asarray(labels)
     if len(scores) != len(labels):
         raise ValueError("Number of scores and labels must match")
@@ -29,6 +30,7 @@ def get_error_rates(scores, labels) -> tuple[np.ndarray, np.ndarray, np.ndarray]
 
 def compute_eer(fpr: np.ndarray, fnr: np.ndarray) -> float:
     """Return the equal error rate as a fraction, linearly interpolated."""
+
     diff = fpr - fnr
     if diff[0] >= 0 or diff[-1] < 0:
         raise ValueError("Error rates must cross")
@@ -42,6 +44,7 @@ def compute_eer(fpr: np.ndarray, fnr: np.ndarray) -> float:
 def compute_min_dcf(fpr: np.ndarray, fnr: np.ndarray, p_target: float = 0.01,
                     c_miss: float = 1.0, c_fa: float = 1.0) -> float:
     """Return the minimum detection cost, normalized by the best trivial system."""
+    
     fn_weight = c_miss * p_target
     fp_weight = c_fa * (1 - p_target)
 
