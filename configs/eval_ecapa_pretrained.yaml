@@ -1,0 +1,14 @@
+# Milestone 1 check: SpeechBrain's pretrained ECAPA-TDNN on VoxCeleb1-O (cleaned)
+model:
+  type: speechbrain
+  source: speechbrain/spkrec-ecapa-voxceleb
+  revision: 0f99f2d0ebe89ac095bcc5903c4dd8f72b367286  # Hugging Face commit
+
+trials: data/trials/veri_test2.txt  # relative to the repo
+wav_dir: vox1_test/wav              # relative to VOXCELEB_ROOT
+device: cuda:0
+
+min_dcf:
+  p_target: 0.01
+  c_miss: 1.0
+  c_fa: 1.0

@@ -9,10 +9,12 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy",
     "python-dotenv",
+    "pyyaml",
     "soundfile",
     "speechbrain",
     "torch",
     "torchaudio",
+    "tqdm",
 ]
 
 [tool.setuptools.packages.find]
