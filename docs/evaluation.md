@@ -20,7 +20,7 @@
 - Plots: same- vs. different-speaker score histograms, and DET curve.
 
 ## Sanity check
-The pretrained SpeechBrain ECAPA-TDNN must reproduce close to its published EER through this pipeline. Re-run this check after any change to evaluation code.
+The pretrained SpeechBrain ECAPA-TDNN must reproduce close to its published EER through this pipeline. Re-run this check after any functional change to the evaluation code, meaning one that could affect embeddings, scores, or metrics.
 
 ## Noisy test sets (Milestone 4)
 - Mix noise into test utterances at fixed SNRs: 20, 10, 5, 0, −5 dB.
