@@ -1,5 +1,7 @@
 """Evaluate a speaker model on a trial list and report EER and minDCF.
 
+Each run is saved in results/<config>/<commit>/. If that commit already has a run,
+its saved results are used instead. Runs with uncommitted changes are never reused.
 The data root comes from --root, or VOXCELEB_ROOT in the environment or .env.
 Example: python scripts/evaluate.py configs/eval_ecapa_pretrained.yaml --limit 20
 """
@@ -8,6 +10,7 @@ import argparse
 import json
 import os
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -41,14 +44,50 @@ def load_model(config: dict, device: torch.device) -> EmbedFn:
 
 
 def get_commit() -> str:
-    """Return the git commit hash, marked '-dirty' if there are uncommitted changes."""
+    """Return the git commit hash, marked '-dirty' if there are uncommitted changes.
+
+    results/ is ignored: saving a run must not make the next one dirty.
+    """
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=PROJECT_ROOT, check=True,
                               capture_output=True, text=True).stdout.strip()
-    return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain") else "")
+    return git("rev-parse", "HEAD") + ("-dirty" if git(
+        "status", "--porcelain", "--", ".", ":(exclude)results") else "")
 
 
-def main(config_path: Path, limit: int | None = None) -> None:
+def find_run(base: Path, commit: str, config: dict) -> tuple[Path, dict | None]:
+    """Return (run folder, saved results), with None if a new run is needed."""
+    out = base / commit[:7]
+    dirty = commit.endswith("-dirty")
+    if not dirty:
+        if not (out / "metrics.json").exists():
+            return out, None
+        saved = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
+        if saved["commit"] == commit and saved["config"] == config:
+            return out, saved
+    # The commit alone does not identify this run, so add a timestamp
+    suffix = "-dirty" if dirty else ""
+    return base / f"{commit[:7]}{suffix}-{datetime.now():%Y%m%d-%H%M%S}", None
+
+
+def print_results(results: dict) -> None:
+    """Print rounded metrics; the saved file keeps full precision."""
+    print(json.dumps({name: round(value, 3) if isinstance(value, float) else value
+                      for name, value in results.items()}, indent=2))
+
+
+def save_plots(out: Path, config: dict) -> None:
+    """Plot the scores saved in a run folder."""
+    from sv.eval.plots import plot_det, plot_scores  # matplotlib only if needed
+
+    with np.load(out / "scores.npz") as data:
+        scores, labels = data["scores"], data["labels"]
+    fpr, fnr, _ = get_error_rates(scores, labels)
+    plot_scores(scores, labels, out / "score_dist.png")
+    plot_det(fpr, fnr, out / "det_curve.png", **config["min_dcf"])
+
+
+def main(config_path: Path, limit: int | None = None, plots: bool = False) -> None:
     """Run the evaluation; command-line arguments override the parameters."""
     load_dotenv(PROJECT_ROOT / ".env")  # existing env vars win
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
@@ -59,15 +98,28 @@ def main(config_path: Path, limit: int | None = None) -> None:
     parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "results")
     parser.add_argument("--limit", type=int, default=limit,
                         help="quick check: score only the first N trials, save nothing")
+    parser.add_argument("--plots", action=argparse.BooleanOptionalAction, default=plots,
+                        help="also save score histogram and DET plots")
     args = parser.parse_args()
     if not args.root:
         parser.error("set VOXCELEB_ROOT in .env (see .env.example) or pass --root")
     if args.limit is not None and args.limit < 2:
         parser.error("--limit must be at least 2")
+    if args.plots and args.limit is not None:
+        parser.error("--plots needs a full run; --limit saves nothing")
 
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     device = torch.device(config["device"])
     commit = get_commit()  # before the run, so later edits don't affect it
+
+    if args.limit is None:
+        out, saved = find_run(args.out / args.config.stem, commit, config)
+        if saved is not None:
+            print_results(saved)
+            if args.plots:
+                save_plots(out, config)
+            print(f"Already evaluated at this commit; using {out}")
+            return
 
     labels, pairs = load_trials(PROJECT_ROOT / config["trials"])
     labels, pairs = labels[:args.limit], pairs[:args.limit]
@@ -80,23 +132,25 @@ def main(config_path: Path, limit: int | None = None) -> None:
 
     fpr, fnr, _ = get_error_rates(scores, labels)
     results = {
+        "commit": commit,
+        "num_trials": len(labels),
+        "clips": len(keys),
+        "config": config,
         "eer_percent": 100 * compute_eer(fpr, fnr),
         "min_dcf": compute_min_dcf(fpr, fnr, **config["min_dcf"]),
         "mean_same": float(scores[labels == 1].mean()),
         "mean_different": float(scores[labels == 0].mean()),
-        "trials": len(labels),
-        "clips": len(keys),
-        "commit": commit,
-        "config": config,
     }
-    print(json.dumps(results, indent=2))
+    print_results(results)
 
     if args.limit is None:
-        out = args.out / args.config.stem
         out.mkdir(parents=True, exist_ok=True)
-        (out / "metrics.json").write_text(json.dumps(results, indent=2) + "\n",
-                                          encoding="utf-8")
         np.savez(out / "scores.npz", scores=scores, labels=labels)
+        # Written after the scores: its presence marks a complete run
+        (out / "metrics.json").write_text(json.dumps(results, indent=2) + "\n",
+                                          encoding="utf-8", newline="\n")
+        if args.plots:
+            save_plots(out, config)
         print(f"Saved to {out}")
 
 
@@ -105,4 +159,5 @@ if __name__ == "__main__":
     main(
         config_path=PROJECT_ROOT / "configs" / "eval_ecapa_pretrained.yaml",
         limit=None,  # first N trials only, or None for all
+        plots=False,  # True to save plots
     )
