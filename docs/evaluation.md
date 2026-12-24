@@ -19,10 +19,10 @@
   - 0 is perfect; 1 is no better than the trivial system.
 - Plots: same- vs. different-speaker score histograms, and DET curve.
 
-## Sanity check
+## Functionality check
 The pretrained SpeechBrain ECAPA-TDNN must reproduce close to its published EER through this pipeline. Re-run this check after any functional change to the evaluation code, meaning one that could affect embeddings, scores, or metrics.
 
-## Noisy test sets (Milestone 4)
+## Noisy test sets
 - Mix noise into test utterances at fixed SNRs: 20, 10, 5, 0, −5 dB.
 - Noise types reported separately: stationary noise, babble, music.
 - Use noise files that are **held out from training augmentation**.
