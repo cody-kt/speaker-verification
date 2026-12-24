@@ -225,6 +225,9 @@ __marimo__/
 # Claude.md
 CLAUDE.md
 
+# Evaluation runs
+/results/
+
 # Project documents
 /docs/*
 !/docs/evaluation.md

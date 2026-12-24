@@ -44,15 +44,11 @@ def load_model(config: dict, device: torch.device) -> EmbedFn:
 
 
 def get_commit() -> str:
-    """Return the git commit hash, marked '-dirty' if there are uncommitted changes.
-
-    results/ is ignored: saving a run must not make the next one dirty.
-    """
+    """Return the git commit hash, marked '-dirty' if there are uncommitted changes."""
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=PROJECT_ROOT, check=True,
                               capture_output=True, text=True).stdout.strip()
-    return git("rev-parse", "HEAD") + ("-dirty" if git(
-        "status", "--porcelain", "--", ".", ":(exclude)results") else "")
+    return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain") else "")
 
 
 def find_run(base: Path, commit: str, config: dict) -> tuple[Path, dict | None]:
