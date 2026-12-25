@@ -31,7 +31,7 @@ def list_utterances(base: Path, suffix: str) -> set[str]:
     }
 
 
-def read_duration(path: Path) -> float:
+def read_duration(path: Path, mono: bool = True) -> float:
     """Return duration in seconds; raise DataError if the file is unusable."""
     try:
         with wave.open(str(path), "rb") as w:
@@ -39,13 +39,13 @@ def read_duration(path: Path) -> float:
             frames = w.getnframes()
     except (wave.Error, EOFError, OSError) as e:
         raise DataError(f"{path}: unreadable WAV ({e})") from e
-    if (rate, channels, width) != (SAMPLE_RATE, 1, 2):
+    if (rate, width) != (SAMPLE_RATE, 2) or (mono and channels != 1):
         raise DataError(f"{path}: {rate} Hz, {channels} ch, {8 * width}-bit; "
-                        "expected 16000 Hz, mono, 16-bit")
+                        f"expected 16000 Hz, {'mono, ' if mono else ''}16-bit")
     if frames == 0:
         raise DataError(f"{path}: empty")
     # A truncated file keeps its original header, so check the size on disk.
-    if path.stat().st_size < frames * width:
+    if path.stat().st_size < frames * channels * width:
         raise DataError(f"{path}: truncated")
     return frames / rate
 
@@ -101,11 +101,11 @@ def check_no_overlap(train: list[tuple], test: list[tuple]) -> None:
         raise DataError(f"speakers in both train and test: {sorted(shared)}")
 
 
-def write_manifest(path: Path, rows: list[tuple]) -> None:
+def write_manifest(path: Path, rows: list[tuple], group: str = "speaker_id") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["path", "speaker_id", "duration"])
+        writer.writerow(["path", group, "duration"])
         writer.writerows(rows)
 
 
