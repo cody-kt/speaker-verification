@@ -1,4 +1,4 @@
-# Milestone 2 baseline: ECAPA-TDNN on VoxCeleb1 dev, without augmentation
+# Baseline: ECAPA-TDNN on VoxCeleb1 dev, without augmentation
 seed: 0
 device: cuda:0
 

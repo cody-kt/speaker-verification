@@ -1,4 +1,4 @@
-# Milestone 1 check: SpeechBrain's pretrained ECAPA-TDNN on VoxCeleb1-O (cleaned)
+# Functionality check: SpeechBrain's pretrained ECAPA-TDNN on VoxCeleb1-O (cleaned)
 model:
   type: speechbrain
   source: speechbrain/spkrec-ecapa-voxceleb
