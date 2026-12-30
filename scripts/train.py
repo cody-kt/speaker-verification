@@ -47,8 +47,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "runs")
     parser.add_argument("--overfit", action="store_true",
                         help="quick check: memorize a few clips, save nothing")
-    parser.add_argument("--wandb", action=argparse.BooleanOptionalAction, default=True,
-                        help="log to Weights & Biases")
     args = parser.parse_args()
     if not args.root:
         parser.error("set VOXCELEB_ROOT in .env (see .env.example) or pass --root")
@@ -114,7 +112,7 @@ def main() -> None:
     stateful = {"encoder": encoder, "loss_fn": loss_fn, "optimizer": optimizer,
                 "scheduler": scheduler}
 
-    first_epoch, best_eer, out, wandb_run = 1, float("inf"), None, None
+    first_epoch, best_eer, out = 1, float("inf"), None
     if saved:
         for name, module in stateful.items():
             module.load_state_dict(saved[name])
@@ -122,19 +120,12 @@ def main() -> None:
     elif not args.overfit:
         out = args.out / args.config.stem / f"{datetime.now():%Y%m%d-%H%M%S}-{commit[:7]}"
 
-    if out:
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False),
-                                         encoding="utf-8", newline="\n")
-
-    if args.wandb and not args.overfit:
-        import wandb  # only if needed
-
-        wandb_run = wandb.init(project=config["wandb_project"], dir=out,
-                               name=f"{out.parent.name}/{out.name}", resume="allow",
-                               id=saved["wandb_id"] if saved else None,
-                               config={**config, "commit": commit})
-    log = RunLogger(out, wandb_run)
+    if out and not saved:
+        out.mkdir(parents=True)
+        (out / "config.yaml").write_text(
+            f"# commit: {commit}\n" + yaml.safe_dump(config, sort_keys=False),
+            encoding="utf-8", newline="\n")
+    log = RunLogger(out)
 
     for epoch in range(first_epoch, epochs + 1):
         start = time.perf_counter()
@@ -164,13 +155,11 @@ def main() -> None:
 
         state = {name: module.state_dict() for name, module in stateful.items()}
         state |= {"epoch": epoch, "best_eer": best_eer, "config": config, "commit": commit,
-                  "speakers": n_speakers, "wandb_id": wandb_run.id if wandb_run else None}
+                  "speakers": n_speakers}
         if is_best:
             save_checkpoint(out / "best.pt", state)
         save_checkpoint(out / "last.pt", state)
 
-    if wandb_run:
-        wandb_run.finish()
     if out:
         print(f"Saved to {out}")
 

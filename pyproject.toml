@@ -17,7 +17,6 @@ dependencies = [
     "torch",
     "torchaudio",
     "tqdm",
-    "wandb",
 ]
 
 [tool.setuptools.packages.find]

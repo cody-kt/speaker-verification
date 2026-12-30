@@ -27,18 +27,12 @@ def save_checkpoint(path: Path, state: dict) -> None:
 
 
 class RunLogger:
-    """Append metrics to metrics.jsonl, and to W&B if a W&B run is given."""
+    """Append metrics to metrics.jsonl, or do nothing without a run folder."""
 
-    def __init__(self, out: Path | None, wandb_run=None) -> None:
+    def __init__(self, out: Path | None) -> None:
         self.path = out / "metrics.jsonl" if out else None
-        self.wandb_run = wandb_run
-        if wandb_run:
-            # Plot against our step, which stays correct after resuming
-            wandb_run.define_metric("*", step_metric="step")
 
     def __call__(self, metrics: dict) -> None:
         if self.path:
             with self.path.open("a", encoding="utf-8", newline="\n") as f:
                 f.write(json.dumps(metrics) + "\n")
-        if self.wandb_run:
-            self.wandb_run.log(metrics)
