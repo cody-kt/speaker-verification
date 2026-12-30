@@ -4,6 +4,12 @@
 - **Test set:** VoxCeleb1-O (cleaned) trial list, `veri_test2.txt`: pairs of test utterances labeled same / different speaker. Not comparable with results on the uncleaned list, `veri_test.txt`, which contains label errors.
 - **Training data:** VoxCeleb1 dev only. Test speakers never appear in training.
 
+## Validation
+- **Purpose:** choosing checkpoints and settings during development. VoxCeleb1-O is only for final results.
+- **Speakers:** 40 held out from VoxCeleb1 dev (`data/val.csv`). Models train on `data/train.csv`, never on `data/train_all.csv`, which still contains them.
+- **Trials:** `data/trials/val.txt`, with the same number for every speaker and speaker pair. Same-speaker trials use different videos, unlike some in VoxCeleb1-O, so EERs on the two lists are not comparable.
+- Rebuild with `python scripts/prepare_validation.py`.
+
 ## Pipeline
 1. Extract one embedding per test utterance, using the **full utterance** (no cropping).
 2. L2-normalize embeddings.
