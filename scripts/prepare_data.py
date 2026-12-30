@@ -1,4 +1,4 @@
-"""Check VoxCeleb1 and write train/test manifests (path, speaker_id, duration).
+"""Check VoxCeleb1 and write train_all/test manifests (path, speaker_id, duration).
 
 The data root comes from --root, or VOXCELEB_ROOT in the environment or .env.
 See sv.data.manifests for the expected layout.

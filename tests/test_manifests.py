@@ -10,7 +10,7 @@ from pathlib import Path
 
 from sv.data.manifests import DataError, prepare
 
-SPLITS = {"train": ("dev", 2, 2), "test": ("test", 1, 1)}
+SPLITS = {"train_all": ("dev", 2, 2), "test": ("test", 1, 1)}
 
 
 def write_wav(path: Path, rate=16_000, channels=1, seconds=0.5):
@@ -44,7 +44,7 @@ class ManifestsTest(unittest.TestCase):
 
     def test_valid_data(self):
         self.run_prepare()
-        with (self.out / "train.csv").open(newline="") as f:
+        with (self.out / "train_all.csv").open(newline="") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(rows[1], {"path": "vox1_dev/wav/id2/vid/00001.wav",
                                    "speaker_id": "id2", "duration": "1.2500"})

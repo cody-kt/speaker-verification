@@ -1,4 +1,4 @@
-"""Check VoxCeleb1 and build train/test manifests (path, speaker_id, duration).
+"""Check VoxCeleb1 and build train_all/test manifests (path, speaker_id, duration).
 
 Expected layout under the data root:
     vox1_dev/wav/<speaker>/<video>/<utterance>.wav
@@ -16,7 +16,7 @@ from pathlib import Path
 
 SAMPLE_RATE = 16_000
 # split name -> (VoxCeleb name, speakers, utterances)
-SPLITS = {"train": ("dev", 1211, 148_642), "test": ("test", 40, 4_874)}
+SPLITS = {"train_all": ("dev", 1211, 148_642), "test": ("test", 40, 4_874)}
 
 
 class DataError(Exception):
@@ -118,7 +118,7 @@ def prepare(root: Path, out: Path, workers: int = 8, splits: dict = SPLITS) -> N
             problems.append(str(e))  # report both splits in one run
     if problems:
         raise DataError("\n".join(problems))
-    check_no_overlap(rows["train"], rows["test"])
+    check_no_overlap(rows["train_all"], rows["test"])
     for split, split_rows in rows.items():
         write_manifest(out / f"{split}.csv", split_rows)
         hours = sum(float(r[2]) for r in split_rows) / 3600
