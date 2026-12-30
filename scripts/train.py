@@ -35,19 +35,23 @@ PROGRESS_FORMAT = ("{desc}: {percentage:3.0f}% {n_fmt}/{total_fmt} "
                    "[{elapsed}<{remaining}, {rate_fmt}{postfix}]")
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(config_path: Path, resume: Path | None, overfit: bool) -> argparse.Namespace:
+    """Read the command line, using the parameters for anything not given."""
     load_dotenv(PROJECT_ROOT / ".env")  # existing env vars win
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("config", type=Path, nargs="?", help="YAML config for a new run")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("config", type=Path, nargs="?",
+                        help=f"YAML config for a new run (default: {config_path.name})")
     source.add_argument("--resume", type=Path, metavar="RUN",
                         help="continue a run folder after its last finished epoch")
     parser.add_argument("--root", default=os.environ.get("VOXCELEB_ROOT"),
                         help="VoxCeleb1 folder (default: VOXCELEB_ROOT)")
     parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "runs")
-    parser.add_argument("--overfit", action="store_true",
+    parser.add_argument("--overfit", action=argparse.BooleanOptionalAction, default=overfit,
                         help="quick check: memorize a few clips, save nothing")
     args = parser.parse_args()
+    if not args.config and not args.resume:
+        args.config, args.resume = (None, resume) if resume else (config_path, None)
     if not args.root:
         parser.error("set VOXCELEB_ROOT in .env (see .env.example) or pass --root")
     if args.overfit and args.resume:
@@ -71,9 +75,10 @@ def build_encoder(config: dict) -> torch.nn.Module:
     return EcapaTdnn(**options)
 
 
-def main() -> None:
-    args = parse_args()
-    commit = get_commit(PROJECT_ROOT)  # before the run, so later edits don't affect it
+def main(config_path: Path, resume: Path | None = None, overfit: bool = False) -> None:
+    """Train a model; command-line arguments override the parameters."""
+    args = parse_args(config_path, resume, overfit)
+    commit = get_commit(PROJECT_ROOT)
     saved = None
     if args.resume:
         saved = torch.load(args.resume / "last.pt", map_location="cpu", weights_only=True)
@@ -165,4 +170,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # Edit these to run without command-line arguments
+    main(
+        config_path=PROJECT_ROOT / "configs" / "train_ecapa_baseline.yaml",
+        resume=None,  # run folder to continue, such as PROJECT_ROOT / "runs" / ..., or None
+        overfit=False,  # True for a quick check that saves nothing
+    )
