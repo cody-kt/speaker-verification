@@ -1,7 +1,8 @@
 """Evaluate a speaker model on a trial list and report EER and minDCF.
 
-Each run is saved in results/<config>/<commit>/. If that commit already has a run,
-its saved results are used instead. Runs with uncommitted changes are never reused.
+Each run is saved in results/<config>/<time>-<commit>/, ending in -dirty if there were
+uncommitted changes. If that commit already has a run, its saved results are used
+instead. Runs with uncommitted changes are never reused.
 The data root comes from --root, or VOXCELEB_ROOT in the environment or .env.
 Example: python scripts/evaluate.py configs/eval_ecapa_pretrained.yaml --limit 20
 """
@@ -21,13 +22,16 @@ from tqdm import tqdm
 from sv.eval.embeddings import EmbedFn, extract_embeddings
 from sv.eval.metrics import compute_eer, compute_min_dcf, get_error_rates
 from sv.eval.scoring import load_trials, score_trials
+from sv.model.build import load_trained
 from sv.reproducibility import get_commit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
-def load_model(config: dict, device: torch.device) -> EmbedFn:
-    """Return a function mapping a (1, samples) waveform to a (1, dim) embedding."""
+def load_model(config: dict, device: torch.device) -> tuple[EmbedFn, dict]:
+    """Return a (1, samples) waveform -> (1, dim) embedding function, and its origin."""
+    if config["type"] == "checkpoint":
+        return load_trained(PROJECT_ROOT / config["path"], device)
     if config["type"] != "speechbrain":
         raise ValueError(f"Unknown model type: {config['type']}")
 
@@ -40,22 +44,19 @@ def load_model(config: dict, device: torch.device) -> EmbedFn:
         fetch_config=FetchConfig(revision=config["revision"]),  # pinned version
     )
     model.eval()
-    return lambda wav: model.encode_batch(wav).squeeze(1)  # (1, 1, dim) -> (1, dim)
+    return lambda wav: model.encode_batch(wav).squeeze(1), {}  # (1, 1, dim) -> (1, dim)
 
 
 def find_run(base: Path, commit: str, config: dict) -> tuple[Path, dict | None]:
     """Return (run folder, saved results), with None if a new run is needed."""
-    out = base / commit[:7]
     dirty = commit.endswith("-dirty")
     if not dirty:
-        if not (out / "metrics.json").exists():
-            return out, None
-        saved = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
-        if saved["commit"] == commit and saved["config"] == config:
-            return out, saved
-    # The commit alone does not identify this run, so add a timestamp
+        for path in sorted(base.glob(f"*-{commit[:7]}/metrics.json"), reverse=True):
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            if saved["commit"] == commit and saved["config"] == config:
+                return path.parent, saved
     suffix = "-dirty" if dirty else ""
-    return base / f"{commit[:7]}{suffix}-{datetime.now():%Y%m%d-%H%M%S}", None
+    return base / f"{datetime.now():%Y%m%d-%H%M%S}-{commit[:7]}{suffix}", None
 
 
 def print_results(results: dict) -> None:
@@ -113,7 +114,7 @@ def main(config_path: Path, limit: int | None = None, plots: bool = False) -> No
     labels, pairs = labels[:args.limit], pairs[:args.limit]
     keys = list(dict.fromkeys(key for pair in pairs for key in pair))  # unique, in order
 
-    embed = load_model(config["model"], device)
+    embed, origin = load_model(config["model"], device)
     embeddings = extract_embeddings(embed, Path(args.root) / config["wav_dir"],
                                     tqdm(keys, desc="Embedding"), device)
     scores = score_trials(embeddings, pairs)
@@ -124,6 +125,7 @@ def main(config_path: Path, limit: int | None = None, plots: bool = False) -> No
         "num_trials": len(labels),
         "clips": len(keys),
         "config": config,
+        **origin,
         "eer_percent": 100 * compute_eer(fpr, fnr),
         "min_dcf": compute_min_dcf(fpr, fnr, **config["min_dcf"]),
         "mean_same": float(scores[labels == 1].mean()),

@@ -1,0 +1,13 @@
+# ECAPA-TDNN baseline (configs/train_ecapa_baseline.yaml) on VoxCeleb1-O (cleaned)
+model:
+  type: checkpoint
+  path: runs/train_ecapa_baseline/20261230-040241-663d6a6/best.pt  # relative to the repo
+
+trials: data/trials/veri_test2.txt  # relative to the repo
+wav_dir: vox1_test/wav              # relative to VOXCELEB_ROOT
+device: cuda:0
+
+min_dcf:
+  p_target: 0.01
+  c_miss: 1.0
+  c_fa: 1.0
