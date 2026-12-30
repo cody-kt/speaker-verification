@@ -9,7 +9,6 @@ Example: python scripts/evaluate.py configs/eval_ecapa_pretrained.yaml --limit 2
 import argparse
 import json
 import os
-import subprocess
 from datetime import datetime
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from tqdm import tqdm
 from sv.eval.embeddings import EmbedFn, extract_embeddings
 from sv.eval.metrics import compute_eer, compute_min_dcf, get_error_rates
 from sv.eval.scoring import load_trials, score_trials
+from sv.reproducibility import get_commit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,14 +41,6 @@ def load_model(config: dict, device: torch.device) -> EmbedFn:
     )
     model.eval()
     return lambda wav: model.encode_batch(wav).squeeze(1)  # (1, 1, dim) -> (1, dim)
-
-
-def get_commit() -> str:
-    """Return the git commit hash, marked '-dirty' if there are uncommitted changes."""
-    def git(*args: str) -> str:
-        return subprocess.run(["git", *args], cwd=PROJECT_ROOT, check=True,
-                              capture_output=True, text=True).stdout.strip()
-    return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain") else "")
 
 
 def find_run(base: Path, commit: str, config: dict) -> tuple[Path, dict | None]:
@@ -106,7 +98,7 @@ def main(config_path: Path, limit: int | None = None, plots: bool = False) -> No
 
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     device = torch.device(config["device"])
-    commit = get_commit()  # before the run, so later edits don't affect it
+    commit = get_commit(PROJECT_ROOT)  # before the run, so later edits don't affect it
 
     if args.limit is None:
         out, saved = find_run(args.out / args.config.stem, commit, config)

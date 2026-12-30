@@ -234,3 +234,6 @@ CLAUDE.md
 
 # Directory shortcuts
 *.lnk
+
+# Training runs: checkpoints, metrics and W&B files
+/runs/

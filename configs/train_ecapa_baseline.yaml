@@ -1,0 +1,31 @@
+# Milestone 2 baseline: ECAPA-TDNN on VoxCeleb1 dev, without augmentation
+seed: 0
+device: cuda:0
+
+data:
+  train_manifest: data/train.csv        # relative to the repo
+  val_trials: data/trials/val.txt
+  val_wav_dir: vox1_dev/wav             # relative to VOXCELEB_ROOT
+  test_trials: data/trials/veri_test2.txt  # only to check that no test speaker is trained on
+  crop_seconds: 3.0
+  num_workers: 8                        # part of the config because it affects the crops
+
+model:
+  type: ecapa_tdnn
+  n_mels: 80
+  channels: 512
+  embed_dim: 192
+
+loss:
+  margin: 0.2
+  scale: 30.0
+
+optimizer:
+  epochs: 30
+  batch_size: 128
+  lr: 1.0e-3            # peak, reached after warmup
+  warmup_epochs: 2
+  weight_decay: 0.01
+
+log_every: 50           # steps
+wandb_project: speaker-verification
